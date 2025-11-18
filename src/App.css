@@ -66,3 +66,21 @@
 .ai-watch .state { color: #666; padding: 8px 0 }
 .ai-watch .state.error { color: #c53030 }
 .ai-watch .result pre { max-height: 360px; overflow: auto; background: #0b1220; color: #cbd5e1; padding: 12px; border-radius: 6px }
+
+.result-table { width: 100%; border-collapse: collapse; margin-top: 12px }
+.result-table th, .result-table td { border: 1px solid #e6e6e6; padding: 8px 10px; text-align: left }
+.result-table thead { background: #f5f7fb }
+.result-table tbody tr:nth-child(odd) { background: #fff }
+.result-table tbody tr:nth-child(even) { background: #fbfbfd }
+
+.pagination { display:flex; justify-content:space-between; align-items:center; margin-top:12px }
+.pagination-controls { display:flex; gap:6px; align-items:center }
+.pagination-controls button { padding:6px 8px; border:1px solid #ddd; background:#fff; cursor:pointer }
+.pagination-controls button[disabled] { opacity:0.5; cursor:not-allowed }
+.pagination-controls button.current { background:#4f46e5; color:#fff; border-color:#4f46e5 }
+.pagination-info { color:#666 }
+
+.tab-guide { margin:8px 0 12px; color:#2b2b2b; background:#f8f9fc; padding:8px 10px; border-left:4px solid #4f46e5 }
+
+.timer-btn { padding:8px 12px; border:1px solid #4f46e5; background:#4f46e5; color:#fff; cursor:pointer; border-radius:6px }
+.timer-btn.stop { background:#e53e3e; border-color:#e53e3e }
