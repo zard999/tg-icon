@@ -2,13 +2,13 @@
  * @Author: zyh
  * @Date: 2025-11-17 17:09:31
  * @LastEditors: zyh
- * @LastEditTime: 2025-11-18 09:37:09
+ * @LastEditTime: 2025-11-18 11:12:42
  * @FilePath: \tg-icon\src\AIWatch.jsx
  * @Description: 
  * 
  * Copyright (c) 2025 by 穿越, All Rights Reserved. 
  */
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 
 const TABS = [
   {
@@ -46,42 +46,21 @@ export default function AIWatch() {
     setError(null)
     setData(null)
 
-    fetch(tab.url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer eyJhbGciOiJIUzUxMiJ9.eyJlbmRwb2ludCI6MSwiY3JlYXRlZCI6MTc2MzM3MTc5NzA0Miwic2Vzc2lvbklkIjoiMDE3ZTRlMTllMWE5NDFmMzgwZWRhYTM0MGM2ZWM1YWUiLCJ0eXBlIjoicmVmcmVzaF90b2tlbiIsImV4cCI6MTc2NDAxNjE5NywidXNlcklkIjoyOTk4NywiYWNjb3VudCI6InphcmQ5OTk5QGR1Y2suY29tIn0.zVVRjD8JZzIHrGMeZr4TJ6Ih84d-IhfvohLb_0pyeC-y2DlibRDfX7Wat9CcB2kdyi90GdoyNmho2JKN8w8LgQ'
-      },
-      body: JSON.stringify({
-        "page": 1,
-        "pageSize": 1000,
-        "order": [
-          {
-            "column": "date",
-            "asc": false
-          }
-        ],
-        "marketCap": true,
-        "circulationRate": true,
-        "type": 4
-      })
-    })
-      .then(async res => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        return res.json()
-      })
-      .then(json => {
+    ; (async () => {
+      const newToken = await doLogin()
+      try {
+        const json = await fetchJsonForTab(tab, newToken)
         if (cancelled) return
-        setData(json)
-      })
-      .catch(err => {
+        if (json) setData(json)
+        else setError('empty response')
+      } catch (e) {
         if (cancelled) return
-        setError(err.message || String(err))
-      })
-      .finally(() => {
+        setError(String(e))
+      } finally {
         if (cancelled) return
         setLoading(false)
-      })
+      }
+    })()
 
     return () => { cancelled = true }
   }, [active])
@@ -139,6 +118,14 @@ export default function AIWatch() {
   const currentTab = TABS.find(t => t.key === active)
   // timer / polling state
   const [timerRunning, setTimerRunning] = useState(false)
+  // auth token state (can be replaced after login)
+  const [authToken, setAuthToken] = useState('Bearer zVVRjD8JZzIHrGMeZr4TJ6Ih84d-IhfvohLb_0pyeC-y2DlibRDfX7Wat9CcB2kdyi90GdoyNmho2JKN8w8LgQ')
+  // keep a ref to the latest token so interval callbacks don't capture stale state
+  const authTokenRef = useRef(authToken)
+  // ensure ref stays in sync if authToken state is updated elsewhere
+  useEffect(() => {
+    authTokenRef.current = authToken
+  }, [authToken])
   const intervalRef = (() => { try { return { current: null } } catch { return { current: null } } })()
   const prevSymbolsRef = (() => { try { return { current: { chance: new Set(), risk: new Set() } } } catch { return { current: { chance: new Set(), risk: new Set() } } } })()
   const baselineRef = (() => { try { return { current: { chance: new Set(), risk: new Set() } } } catch { return { current: { chance: new Set(), risk: new Set() } } } })()
@@ -153,20 +140,70 @@ export default function AIWatch() {
 
   async function fetchListForTab(tab) {
     try {
-      const res = await fetch(tab.url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer eyJhbGciOiJIUzUxMiJ9.eyJlbmRwb2ludCI6MSwiY3JlYXRlZCI6MTc2MzM3MTc5NzA0Miwic2Vzc2lvbklkIjoiMDE3ZTRlMTllMWE5NDFmMzgwZWRhYTM0MGM2ZWM1YWUiLCJ0eXBlIjoicmVmcmVzaF90b2tlbiIsImV4cCI6MTc2NDAxNjE5NywidXNlcklkIjoyOTk4NywiYWNjb3VudCI6InphcmQ5OTk5QGR1Y2suY29tIn0.zVVRjD8JZzIHrGMeZr4TJ6Ih84d-IhfvohLb_0pyeC-y2DlibRDfX7Wat9CcB2kdyi90GdoyNmho2JKN8w8LgQ'
-        },
-        body: JSON.stringify({ page: 1, pageSize: 1000, order: [{ column: 'date', asc: false }], marketCap: true, circulationRate: true, type: 4 })
-      })
-      if (!res.ok) return []
-      const json = await res.json()
+      const json = await fetchJsonForTab(tab)
       return extractList(json)
     } catch (e) {
       console.error('poll fetch error', e)
       return []
+    }
+  }
+
+  async function doLogin() {
+    try {
+      const url = 'https://api.valuescan.io/api/authority/login'
+      const payload = { "phoneOrEmail": "zard9999@duck.com", "code": "Zhjy123456@", "loginTypeEnum": 2, "endpointEnum": 1 }
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+      if (!res.ok) return false
+      const json = await res.json()
+      if (json && json.code === 200 && json.data && json.data.account_token) {
+        const token = 'Bearer ' + json.data.account_token
+        // update both state and ref so both UI and interval closures see the new token
+        authTokenRef.current = token
+        setAuthToken(token)
+        console.log('doLogin success, updated token', json.data.account_token)
+        return token
+      }
+      console.warn('doLogin failed', json)
+      return null
+    } catch (e) {
+      console.error('doLogin error', e)
+      return null
+    }
+  }
+
+  async function fetchJsonForTab(tab, wrapperToken) {
+    try {
+      const doFetch = async (token) => {
+        // prefer explicit token passed in, otherwise use the latest token from the ref
+        console.log('token (param), tokenRef', token, authTokenRef.current)
+        const res = await fetch(tab.url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': token || authTokenRef.current
+          },
+          body: JSON.stringify({ page: 1, pageSize: 1000, order: [{ column: 'date', asc: false }], marketCap: true, circulationRate: true, type: 4 })
+        })
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return await res.json()
+      }
+
+      let json = await doFetch(wrapperToken)
+      if (json && typeof json.code !== 'undefined' && json.code !== 200) {
+        // try re-login and retry once; use returned token immediately to avoid stale state
+        const newToken = await doLogin()
+        if (newToken) {
+          json = await doFetch(newToken)
+        }
+      }
+      return json
+    } catch (e) {
+      console.error('fetchJsonForTab error', e)
+      return null
     }
   }
 
@@ -272,7 +309,7 @@ export default function AIWatch() {
           const n = Number(dateRaw)
           if (Number.isNaN(n)) return false
           const d = (String(Math.abs(n)).length <= 10) ? new Date(n * 1000) : new Date(n)
-          return d.toISOString().slice(0,10) === today
+          return d.toISOString().slice(0, 10) === today
         })
         if (itemsAddedToday.length > 0) {
           await sendTelegramStructured(`${tab.label} 新增代币`, itemsAddedToday)

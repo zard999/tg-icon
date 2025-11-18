@@ -1,0 +1,11 @@
+node_modules
+dist
+.git
+.gitignore
+Dockerfile
+docker-compose.yml
+nginx
+# keep nginx folder ignored except allow default.conf so Docker can COPY it
+!nginx/default.conf
+README.md
+*.log
